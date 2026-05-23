@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Dream Interpreter — MiMo V2.5 Multi-Agent</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0a0a1a;--card:#12122a;--accent:#7c3aed;--accent2:#a78bfa;--text:#e2e8f0;--muted:#94a3b8;--border:#1e1e3a;--glow:rgba(124,58,237,0.3)}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+.stars{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.star{position:absolute;width:2px;height:2px;background:#fff;border-radius:50%;animation:twinkle var(--dur) infinite alternate}
+@keyframes twinkle{0%{opacity:.1}100%{opacity:.9}}
+.container{max-width:900px;margin:0 auto;padding:20px;position:relative;z-index:1}
+header{text-align:center;padding:40px 0 30px}
+header h1{font-size:2.2rem;background:linear-gradient(135deg,#a78bfa,#7c3aed,#c084fc);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:8px}
+header p{color:var(--muted);font-size:.95rem}
+.badge{display:inline-block;background:linear-gradient(135deg,var(--accent),#9333ea);color:#fff;padding:4px 14px;border-radius:20px;font-size:.75rem;font-weight:600;margin-bottom:12px;letter-spacing:.5px}
+.arch-diagram{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:24px;margin:20px 0;position:relative;overflow:hidden}
+.arch-diagram::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent)}
+.arch-title{font-size:1.1rem;font-weight:700;margin-bottom:16px;color:var(--accent2)}
+.agents-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.agent-card{background:rgba(124,58,237,0.08);border:1px solid rgba(124,58,237,0.2);border-radius:12px;padding:16px;text-align:center;transition:all .3s}
+.agent-card:hover{transform:translateY(-3px);border-color:var(--accent);box-shadow:0 8px 30px var(--glow)}
+.agent-icon{font-size:2rem;margin-bottom:8px}
+.agent-name{font-weight:700;font-size:.9rem;color:var(--accent2)}
+.agent-role{font-size:.75rem;color:var(--muted);margin-top:4px}
+.form-section{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:28px;margin:20px 0}
+.form-section h2{font-size:1.2rem;margin-bottom:16px;color:var(--accent2)}
+label{display:block;font-size:.85rem;color:var(--muted);margin-bottom:6px;margin-top:14px}
+textarea,input[type=text]{width:100%;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:10px;padding:12px 14px;color:var(--text);font-size:.9rem;resize:vertical;font-family:inherit;transition:border .2s}
+textarea:focus,input:focus{outline:none;border-color:var(--accent)}
+textarea{min-height:100px}
+.btn{display:inline-flex;align-items:center;gap:8px;background:linear-gradient(135deg,var(--accent),#9333ea);color:#fff;border:none;padding:12px 28px;border-radius:10px;font-size:.95rem;font-weight:600;cursor:pointer;margin-top:18px;transition:all .3s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 6px 20px var(--glow)}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.result-section{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:28px;margin:20px 0;display:none}
+.result-section.active{display:block;animation:fadeIn .5s}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.result-header{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.result-header h2{font-size:1.2rem;color:var(--accent2)}
+.loading{display:none;text-align:center;padding:30px}
+.loading.active{display:block}
+.spinner{width:40px;height:40px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 12px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.agent-result{background:rgba(124,58,237,0.06);border:1px solid rgba(124,58,237,0.15);border-radius:12px;padding:16px;margin:10px 0}
+.agent-result h3{font-size:.9rem;color:var(--accent2);margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.agent-result p{font-size:.85rem;color:var(--text);line-height:1.6}
+.synthesis{background:linear-gradient(135deg,rgba(124,58,237,0.1),rgba(167,139,250,0.1));border:1px solid var(--accent);border-radius:12px;padding:20px;margin-top:16px}
+.synthesis h3{color:var(--accent2);margin-bottom:10px;font-size:1rem}
+.mood-tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.mood-tag{background:rgba(124,58,237,0.2);border:1px solid rgba(124,58,237,0.3);padding:4px 12px;border-radius:16px;font-size:.8rem;color:var(--accent2)}
+.color-palette{display:flex;gap:8px;margin-top:12px;height:40px}
+.color-swatch{flex:1;border-radius:8px;position:relative}
+.color-swatch span{position:absolute;bottom:-18px;left:50%;transform:translateX(-50%);font-size:.65rem;color:var(--muted);white-space:nowrap}
+footer{text-align:center;padding:40px 0;color:var(--muted);font-size:.8rem}
+footer a{color:var(--accent2);text-decoration:none}
+.tech-stack{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:16px 0}
+.tech-tag{background:rgba(124,58,237,0.12);border:1px solid rgba(124,58,237,0.25);padding:6px 14px;border-radius:20px;font-size:.8rem;color:var(--accent2)}
+@media(max-width:600px){
+  header h1{font-size:1.6rem}
+  .agents-grid{grid-template-columns:1fr 1fr}
+  .container{padding:14px}
+}
+</style>
+</head>
+<body>
+<div class="stars" id="stars"></div>
+<div class="container">
+  <header>
+    <div class="badge">Powered by MiMo V2.5</div>
+    <h1>Dream Interpreter AI</h1>
+    <p>Multi-Agent Dream Analysis System — understand your subconscious mind</p>
+    <div class="tech-stack">
+      <span class="tech-tag">MiMo V2.5</span>
+      <span class="tech-tag">Multi-Agent</span>
+      <span class="tech-tag">NLP</span>
+      <span class="tech-tag">Psychology AI</span>
+      <span class="tech-tag">Symbolism Engine</span>
+    </div>
+  </header>
+
+  <section class="arch-diagram">
+    <div class="arch-title">Agent Architecture</div>
+    <div class="agents-grid">
+      <div class="agent-card">
+        <div class="agent-icon">🧠</div>
+        <div class="agent-name">Psychology Agent</div>
+        <div class="agent-role">Freudian & Jungian analysis</div>
+      </div>
+      <div class="agent-card">
+        <div class="agent-icon">🔮</div>
+        <div class="agent-name">Symbolism Agent</div>
+        <div class="agent-role">Cross-cultural symbols</div>
+      </div>
+      <div class="agent-card">
+        <div class="agent-icon">💭</div>
+        <div class="agent-name">Emotion Agent</div>
+        <div class="agent-role">Sentiment & mood mapping</div>
+      </div>
+      <div class="agent-card">
+        <div class="agent-icon">📊</div>
+        <div class="agent-name">Pattern Agent</div>
+        <div class="agent-role">Recurring theme detection</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="form-section">
+    <h2>Describe Your Dream</h2>
+    <label for="dreamInput">What happened in your dream?</label>
+    <textarea id="dreamInput" placeholder="I was flying over a vast ocean, then suddenly I was in my childhood home. There was a door that I couldn't open..."></textarea>
+    
+    <label for="moodInput">How did you feel?</label>
+    <input type="text" id="moodInput" placeholder="anxious, peaceful, confused, excited...">
+    
+    <label for="contextInput">Any life context? (optional)</label>
+    <input type="text" id="contextInput" placeholder="Starting a new job, relationship changes, exams...">
+    
+    <button class="btn" id="analyzeBtn" onclick="analyzeDream()">
+      <span>✨</span> Analyze Dream
+    </button>
+  </section>
+
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <p>Agents analyzing your dream...</p>
+    <p style="font-size:.8rem;color:var(--muted);margin-top:6px">MiMo V2.5 processing • Multi-agent pipeline</p>
+  </div>
+
+  <section class="result-section" id="results">
+    <div class="result-header">
+      <h2>Dream Analysis Report</h2>
+    </div>
+    
+    <div class="agent-result" id="psychResult">
+      <h3>🧠 Psychology Agent</h3>
+      <p id="psychText"></p>
+    </div>
+    
+    <div class="agent-result" id="symbolResult">
+      <h3>🔮 Symbolism Agent</h3>
+      <p id="symbolText"></p>
+    </div>
+    
+    <div class="agent-result" id="emotionResult">
+      <h3>💭 Emotion Agent</h3>
+      <p id="emotionText"></p>
+    </div>
+    
+    <div class="agent-result" id="patternResult">
+      <h3>📊 Pattern Agent</h3>
+      <p id="patternText"></p>
+    </div>
+    
+    <div class="synthesis" id="synthesis">
+      <h3>✨ Synthesis — Full Interpretation</h3>
+      <p id="synthesisText"></p>
+      <div class="mood-tags" id="moodTags"></div>
+      <div class="color-palette" id="colorPalette"></div>
+    </div>
+  </section>
+
+  <footer>
+    <p>Built with <a href="https://xiaomimimo.com">MiMo V2.5</a> Multi-Agent Architecture</p>
+    <p style="margin-top:6px">Dream Interpreter AI — Understanding the subconscious, one dream at a time</p>
+  </footer>
+</div>
+
+<script>
+// Stars background
+(function(){
+  const c=document.getElementById('stars');
+  for(let i=0;i<80;i++){
+    const s=document.createElement('div');
+    s.className='star';
+    s.style.left=Math.random()*100+'%';
+    s.style.top=Math.random()*100+'%';
+    s.style.setProperty('--dur',(2+Math.random()*4)+'s');
+    s.style.animationDelay=Math.random()*3+'s';
+    s.style.width=s.style.height=(1+Math.random()*2)+'px';
+    c.appendChild(s);
+  }
+})();
+
+// Sample dream database for demo (in production, calls MiMo V2.5 API)
+const DREAM_DATABASE = {
+  flying: {
+    psych: "Flying dreams represent a desire for freedom and liberation from constraints. In Freudian analysis, this suggests repressed ambitions. Jung would interpret this as the Self transcending the ego — a sign of psychological growth and individuation.",
+    symbol: "Flying is one of the most universal dream symbols across cultures. In Chinese dream tradition (周公解梦), flying represents rising status. In Hindu philosophy, it connects to astral projection. Western symbolism links it to ambition and overcoming limitations.",
+    emotion: "The sensation of flying often correlates with elevated mood states. If the flight felt effortless, it suggests confidence and optimism. If labored, it may indicate anxiety about achieving goals. The transition from flying to a confined space (childhood home) suggests emotional ambivalence.",
+    pattern: "Recurring flying dreams often appear during life transitions — career changes, relationship evolution, or personal growth phases. The pattern of 'ascending then returning to origin' is common during periods of self-reflection and nostalgia."
+  },
+  water: {
+    psych: "Water in dreams represents the unconscious mind. Calm water suggests emotional peace, while turbulent water indicates inner conflict. Drowning symbolizes feeling overwhelmed. Swimming suggests navigating emotions actively.",
+    symbol: "Water is the most powerful dream symbol across all cultures. In Chinese tradition, water represents wealth and fortune (水为财). In Christian symbolism, it means purification. In psychology, it represents the collective unconscious.",
+    emotion: "Water dreams strongly correlate with emotional processing. Deep water may indicate suppressed feelings, while clear shallow water suggests clarity of thought. The temperature of water (warm vs cold) reflects emotional comfort levels.",
+    pattern: "Water dreams increase during emotionally charged periods — grief, joy, anxiety, or major life decisions. They often recur when the dreamer is avoiding emotional confrontation."
+  },
+  chase: {
+    psych: "Being chased in dreams indicates avoidance behavior. The pursuer often represents an aspect of yourself you're reluctant to confront — a repressed emotion, a responsibility, or an unresolved conflict. Carl Jung called this the 'Shadow' archetype.",
+    symbol: "The chase motif appears in mythology worldwide — from the Greek Furies to Chinese ghost stories. It represents the universal human experience of confronting fear. The identity of the pursuer holds the key to the dream's meaning.",
+    emotion: "Chase dreams generate intense anxiety and adrenaline. They reflect waking-life stress and the fight-or-flight response. The inability to run fast enough mirrors feelings of inadequacy or powerlessness in real situations.",
+    pattern: "Chase dreams are most frequent during high-stress periods. They often decrease when the dreamer addresses the underlying issue. If the pursuer is faceless, it may indicate generalized anxiety rather than a specific fear."
+  },
+  default: {
+    psych: "Your dream contains rich symbolic content that reflects your current psychological state. The imagery suggests a dialogue between your conscious mind and deeper unconscious processes. This type of dream often emerges during periods of significant personal development.",
+    symbol: "Dream symbols are deeply personal, yet they connect to universal archetypes identified by Carl Jung. Your dream elements form a narrative that your subconscious mind is using to process waking experiences and emotions.",
+    emotion: "The emotional tone of your dream provides crucial insight into your current mental state. Dreams serve as emotional regulation mechanisms, helping process feelings that may be difficult to address in waking life.",
+    pattern: "Every dream is part of a larger pattern in your unconscious mind. Tracking recurring themes, symbols, and emotions can reveal deep patterns in how you process experience and navigate life challenges."
+  }
+};
+
+function getDreamType(text) {
+  const t = text.toLowerCase();
+  if (t.includes('fly') || t.includes('flying') || t.includes('float') || t.includes('soar') || t.includes('sky') || t.includes('air')) return 'flying';
+  if (t.includes('water') || t.includes('ocean') || t.includes('sea') || t.includes('river') || t.includes('rain') || t.includes('swim') || t.includes('drown') || t.includes('wave')) return 'water';
+  if (t.includes('chase') || t.includes('run') || t.includes('pursue') || t.includes('follow') || t.includes('escape') || t.includes('hide') || t.includes('flee')) return 'chase';
+  return 'default';
+}
+
+function analyzeDream() {
+  const dream = document.getElementById('dreamInput').value.trim();
+  const mood = document.getElementById('moodInput').value.trim();
+  
+  if (!dream) { alert('Please describe your dream first.'); return; }
+  
+  const btn = document.getElementById('analyzeBtn');
+  const loading = document.getElementById('loading');
+  const results = document.getElementById('results');
+  
+  btn.disabled = true;
+  loading.classList.add('active');
+  results.classList.remove('active');
+  
+  // Simulate multi-agent processing
+  const type = getDreamType(dream);
+  const data = DREAM_DATABASE[type];
+  
+  setTimeout(() => {
+    document.getElementById('psychText').textContent = data.psych;
+    document.getElementById('symbolText').textContent = data.symbol;
+    document.getElementById('emotionText').textContent = data.emotion;
+    document.getElementById('patternText').textContent = data.pattern;
+    
+    // Synthesis
+    document.getElementById('synthesisText').textContent = 
+      `Your dream reveals a complex interplay between your desire for ${type === 'flying' ? 'freedom and growth' : type === 'water' ? 'emotional clarity and peace' : type === 'chase' ? 'confrontation and resolution' : 'self-understanding and integration'} and your current life circumstances. ${mood ? 'The "' + mood + '" feeling you experienced aligns with the dream\'s deeper message.' : 'Pay attention to the dominant emotions in the dream — they hold the key to its meaning.'} The multi-agent analysis suggests this dream is your mind's way of processing and integrating recent experiences. Consider journaling about related waking-life situations to deepen your understanding.`;
+    
+    // Mood tags
+    const tags = document.getElementById('moodTags');
+    tags.innerHTML = '';
+    const moods = mood ? mood.split(',').map(m => m.trim()) : ['introspective', 'curious', 'reflective'];
+    moods.slice(0, 5).forEach(m => {
+      const tag = document.createElement('span');
+      tag.className = 'mood-tag';
+      tag.textContent = m;
+      tags.appendChild(tag);
+    });
+    
+    // Color palette based on dream type
+    const palettes = {
+      flying: ['#7c3aed','#a78bfa','#c4b5fd','#ddd6fe','#ede9fe'],
+      water: ['#0ea5e9','#38bdf8','#7dd3fc','#bae6fd','#e0f2fe'],
+      chase: ['#dc2626','#f87171','#fca5a5','#fecaca','#fee2e2'],
+      default: ['#8b5cf6','#a78bfa','#c4b5fd','#e0e7ff','#eef2ff']
+    };
+    const palette = document.getElementById('colorPalette');
+    palette.innerHTML = '';
+    palettes[type].forEach((c, i) => {
+      const swatch = document.createElement('div');
+      swatch.className = 'color-swatch';
+      swatch.style.background = c;
+      const label = document.createElement('span');
+      label.textContent = c;
+      swatch.appendChild(label);
+      palette.appendChild(swatch);
+    });
+    
+    loading.classList.remove('active');
+    results.classList.add('active');
+    btn.disabled = false;
+    
+    results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 2500);
+}
+</script>
+</body>
+</html>
